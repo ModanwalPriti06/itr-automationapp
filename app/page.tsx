@@ -1,65 +1,87 @@
-import Image from "next/image";
+import StartRunForm from "./components/StartRunForm";
 
-export default function Home() {
+const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000";
+
+type Job = {
+  jobId: string;
+  panMasked: string;
+  phase: string;
+  status: string;
+  updatedAt: string;
+  result?: {
+    userId?: string;
+    password?: string;
+  };
+};
+
+async function getJobs(): Promise<Job[]> {
+  const res = await fetch(`${BACKEND_URL}/jobs`, {
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    throw new Error("Unable to load runs from the automation service");
+  }
+
+  return res.json();
+}
+
+export default async function HomePage() {
+  const jobs = await getJobs();
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="p-8 max-w-6xl mx-auto space-y-8">
+      <section>
+        <h1 className="text-4xl font-bold mb-2">Income Tax Automation Dashboard</h1>
+        <p className="text-slate-600">
+          Create a new credential generation run and inspect live automation events.
+        </p>
+      </section>
+
+      <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="text-2xl font-semibold mb-4">Start new run</h2>
+        <StartRunForm backendUrl={BACKEND_URL} />
+      </section>
+
+      <section>
+        <div className="flex items-center justify-between gap-4 mb-4">
+          <h2 className="text-2xl font-semibold">Recent runs</h2>
+          <span className="text-sm text-slate-500">Total runs: {jobs.length}</span>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+
+        {jobs.length === 0 ? (
+          <p className="text-slate-600">No runs yet. Start one to see live events and credential results.</p>
+        ) : (
+          <div className="grid gap-4">
+            {jobs.map((job) => (
+              <a
+                key={job.jobId}
+                href={`/runs/${job.jobId}`}
+                className="block rounded-3xl border border-slate-200 p-5 transition hover:border-slate-400 hover:bg-slate-50"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div>
+                    <p className="text-lg font-semibold text-slate-900">{job.panMasked}</p>
+                    <p className="text-sm text-slate-500">Run ID: {job.jobId}</p>
+                  </div>
+                  <div className="text-right text-sm text-slate-700">
+                    <p>Status: <span className="font-medium">{job.status}</span></p>
+                    <p>Phase: <span className="font-medium">{job.phase}</span></p>
+                    <p>Updated: {new Date(job.updatedAt).toLocaleString()}</p>
+                  </div>
+                </div>
+                {job.result?.userId ? (
+                  <div className="mt-4 text-sm text-slate-700">
+                    <p className="font-medium">Generated credentials</p>
+                    <p>User ID: {job.result.userId}</p>
+                    <p>Password: {job.result.password}</p>
+                  </div>
+                ) : null}
+              </a>
+            ))}
+          </div>
+        )}
+      </section>
+    </main>
   );
 }
